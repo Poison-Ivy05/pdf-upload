@@ -1,3 +1,4 @@
+// ...existing code...
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -93,6 +94,17 @@
       </select>
     </label>
 
+    <!-- New: scale selector for higher quality -->
+    <div style="margin-top:12px; text-align:left; color:#3d3615; font-weight:bold;">
+      Image Quality / Scale:
+      <select id="scaleSelect" style="margin-left:10px; padding:6px; border-radius:6px; border:1px solid #3d3615; background:#f7defc; color:#3d3615;">
+        <option value="2">Standard (2x)</option>
+        <option value="3">High (3x)</option>
+        <option value="4">Ultra (4x)</option>
+      </select>
+      <small style="margin-left:8px; color:#6b5b9a;">Higher scale = higher resolution file size</small>
+    </div>
+
     <button id="downloadAllBtn" style="margin-top:20px; background:#3d3615; color:white;">Download All</button>
 
     <div id="selectionTools" style="margin-top:30px; text-align:left; color:#3d3615; font-weight:bold;">
@@ -113,6 +125,8 @@
     const downloadSelectedBtn = document.getElementById('downloadSelectedBtn');
     const pageSelect = document.getElementById('pageSelect');
     const downloadAllBtn = document.getElementById('downloadAllBtn');
+    const formatSelect = document.getElementById('formatSelect');
+    const scaleSelect = document.getElementById('scaleSelect');
 
     pdfInput.addEventListener('change', () => {
       const file = pdfInput.files[0];
@@ -124,23 +138,26 @@
       convertBtn.hidden = false;
     });
 
-        downloadAllBtn.addEventListener('click', () => {
+    downloadAllBtn.addEventListener('click', () => {
       const images = imagesContainer.querySelectorAll('img');
       images.forEach((img, index) => {
         const link = document.createElement('a');
         link.href = img.src;
-        link.download = `page-${index + 1}.png`;
+        const ext = img.dataset.ext || 'png';
+        link.download = `page-${index + 1}.${ext}`;
         link.click();
       });
     });
 
-        downloadSelectedBtn.addEventListener('click', () => {
+    downloadSelectedBtn.addEventListener('click', () => {
       const selectedPage = parseInt(pageSelect.value);
       if (!selectedPage) return;
       const img = imagesContainer.querySelectorAll('img')[selectedPage - 1];
+      if (!img) return;
       const link = document.createElement('a');
       link.href = img.src;
-      link.download = `page-${selectedPage}.png`;
+      const ext = img.dataset.ext || 'png';
+      link.download = `page-${selectedPage}.${ext}`;
       link.click();
     });
 
@@ -153,9 +170,17 @@
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
 
+      // Read user-chosen format and scale
+      const chosenFormat = formatSelect.value; // png | jpg | webp
+      const scale = parseFloat(scaleSelect.value) || 2;
+      const mime = chosenFormat === 'jpg' ? 'image/jpeg' : (chosenFormat === 'webp' ? 'image/webp' : 'image/png');
+      // quality used for jpeg/webp (0.0 - 1.0). PNG ignores quality param.
+      const quality = 0.92;
+
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 2 });
+        // Apply scale for higher resolution renders
+        const viewport = page.getViewport({ scale });
 
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');
@@ -164,8 +189,19 @@
 
         await page.render({ canvasContext: context, viewport }).promise;
 
+        // Use appropriate mime and quality for output
+        let dataUrl;
+        if (chosenFormat === 'jpg' || chosenFormat === 'webp') {
+          dataUrl = canvas.toDataURL(mime, quality);
+        } else {
+          dataUrl = canvas.toDataURL(mime);
+        }
+
         const img = document.createElement('img');
-        img.src = canvas.toDataURL('image/png');
+        img.src = dataUrl;
+        // store extension for correct download filename
+        const ext = chosenFormat === 'jpg' ? 'jpg' : (chosenFormat === 'webp' ? 'webp' : 'png');
+        img.dataset.ext = ext;
         imagesContainer.appendChild(img);
 
         const option = document.createElement('option');
@@ -174,8 +210,8 @@
         pageSelect.appendChild(option);
 
         const link = document.createElement('a');
-        link.href = img.src;
-        link.download = `page-${pageNum}.png`;
+        link.href = dataUrl;
+        link.download = `page-${pageNum}.${ext}`;
         link.textContent = `Download Page ${pageNum}`;
         link.style.display = 'block';
         link.style.marginTop = '8px';
@@ -186,3 +222,4 @@
   </script>
 </body>
 </html>
+// ...existing code...
